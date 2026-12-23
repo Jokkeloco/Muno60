@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WalnutMono Synthesizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0f1115;
+      --chassis: #181b21;
+      --module-bg: #1e222a;
+      --module-border: #2c313c;
+      --text-main: #eef1f5;
+      --text-muted: #8b93a4;
+      --accent-amber: #f59e0b;
+      --accent-blue: #60a5fa;
+      --accent-red: #f87171;
+      --walnut-1: #4d2c19;
+      --walnut-2: #6b3f24;
+      --walnut-3: #3b2011;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #1c2029 0%, #0d0f13 75%);
+      color: var(--text-main);
+      font-family: "Inter", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .synth-shell {
+      width: 100%;
+      max-width: 1460px;
+      background: var(--chassis);
+      border-radius: 14px;
+      border: 1px solid #2e3440;
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .synth-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      background: linear-gradient(180deg, #1b1f26 0%, #14171c 100%);
+      border-bottom: 1px solid #272c36;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group { display: flex; align-items: baseline; gap: 12px; }
+    .brand-title {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #f3f5f8;
+    }
+    .brand-sub {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .status-group { display: flex; align-items: center; gap: 8px; }
+    .status-pill {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #2e3440;
+      background: #12151a;
+      color: #b7bfce;
+    }
+
+    button.status-pill {
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    button.status-pill:hover {
+      background: #222731;
+      color: #eef1f5;
+      border-color: #485060;
+    }
+    button.status-pill.poly-mode {
+      border-color: var(--accent-amber);
+      color: var(--accent-amber);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.2);
+    }
+
+    /* Single Horizontal Strip: OSCILLATORS | FILTER | ENVELOPES | LFO | CHORUS / GLIDE */
+    .panel-strip {
+      display: grid;
+      grid-template-columns: 2.35fr 0.95fr 1.55fr 0.95fr 1.05fr;
+      gap: 8px;
+      padding: 10px 12px;
+      background: #15181e;
+      overflow-x: auto;
+    }
+
+    @media (max-width: 1180px) {
+      .panel-strip {
+        grid-template-columns: minmax(420px, 2.35fr) minmax(175px, 0.95fr) minmax(280px, 1.55fr) minmax(180px, 0.95fr) minmax(200px, 1.05fr);
+      }
+    }
+
+    .module {
+      background: var(--module-bg);
+      border: 1px solid var(--module-border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .module-header {
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 6px 8px;
+      color: #c5cbd6;
+      background: rgba(0, 0, 0, 0.25);
+      border-bottom: 1px solid var(--module-border);
+    }
+
+    .module.accent-amber { border-top: 2px solid var(--accent-amber); }
+    .module.accent-blue { border-top: 2px solid var(--accent-blue); }
+    .module.accent-red { border-top: 2px solid var(--accent-red); }
+
+    .module-body {
+      padding: 8px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Oscillators */
+    .osc-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      height: 100%;
+    }
+
+    .osc-unit {
+      background: rgba(0, 0, 0, 0.18);
+      border: 1px solid #292e38;
+      border-radius: 6px;
+      padding: 6px 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .osc-unit-title {
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--accent-amber);
+    }
+
+    .osc-knobs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 4px;
+      justify-items: center;
+    }
+
+    /* Filter */
+    .filter-knobs {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-around;
+      flex: 1;
+      gap: 8px;
+    }
+
+    /* Envelopes */
+    .env-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      height: 100%;
+    }
+
+    .env-sub {
+      background: rgba(0, 0, 0, 0.18);
+      border: 1px solid #292e38;
+      border-radius: 6px;
+      padding: 6px 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .env-sub-title {
+      text-align: center;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #a9b2c3;
+    }
+
+    /* Faders */
+    .fader-row {
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-end;
+      flex: 1;
+      gap: 4px;
+      padding: 4px 2px 2px;
+    }
+
+    .fader-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      min-width: 28px;
+    }
+
+    .fader-label {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #aeb6c6;
+      text-transform: uppercase;
+    }
+
+    .fader-track {
+      position: relative;
+      width: 14px;
+      height: 104px;
+      background: #101318;
+      border-radius: 7px;
+      border: 1px solid #2d333f;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
+      cursor: ns-resize;
+      touch-action: none;
+    }
+
+    .fader-track::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 6px;
+      bottom: 6px;
+      width: 2px;
+      transform: translateX(-50%);
+      background: #272c36;
+      border-radius: 2px;
+    }
+
+    .fader-thumb {
+      position: absolute;
+      left: 50%;
+      width: 24px;
+      height: 12px;
+      border-radius: 3px;
+      background: linear-gradient(180deg, #3c4352 0%, #1d2129 100%);
+      border: 1px solid #555e70;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+      transform: translate(-50%, 50%);
+      pointer-events: none;
+    }
+
+    .fader-thumb::after {
+      content: "";
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      top: 50%;
+      height: 2px;
+      background: #f5f7fa;
+      transform: translateY(-50%);
+      border-radius: 1px;
+    }
+
+    .fader-val {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      color: var(--accent-amber);
+      white-space: nowrap;
+    }
+
+    /* Rotary Knobs */
+    .knob-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .knob-label {
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #a9b2c3;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .knob-body {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #3a414f 0%, #171a21 72%);
+      border: 1px solid #485060;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.14);
+      cursor: ns-resize;
+      touch-action: none;
+    }
+
+    .knob-indicator {
+      position: absolute;
+      left: 50%;
+      top: 4px;
+      width: 2.5px;
+      height: 11px;
+      background: #f3f5f8;
+      border-radius: 2px;
+      transform-origin: 50% 13px;
+      transform: translateX(-50%) rotate(0deg);
+      pointer-events: none;
+    }
+
+    .knob-val {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 8.5px;
+      color: var(--accent-amber);
+      background: rgba(0, 0, 0, 0.35);
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid #2a2f3a;
+      white-space: nowrap;
+    }
+
+    /* Segmented Buttons */
+    .seg-group-wrap { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+    .seg-label {
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #a9b2c3;
+      text-transform: uppercase;
+      text-align: center;
+    }
+    .seg-row { display: flex; gap: 3px; width: 100%; }
+    .seg-btn {
+      flex: 1;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      font-weight: 600;
+      padding: 4px 3px;
+      border-radius: 4px;
+      border: 1px solid #353b47;
+      background: #14171d;
+      color: #9aa3b2;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .seg-btn:hover { background: #222731; color: #eef1f5; }
+    .seg-btn.active {
+      background: var(--accent-amber);
+      color: #111318;
+      border-color: #fbbf24;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.38);
+    }
+
+    /* Clean SVG waveform line icons */
+    .wave-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 2px;
+      height: 24px;
+    }
+    .wave-icon {
+      width: 18px;
+      height: 11px;
+      display: block;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Classic Dimension D ivory push-button style */
+    .seg-row[data-group="chorusMode"] .seg-btn.active {
+      background: linear-gradient(180deg, #faf7ef 0%, #e6dfd0 100%);
+      color: #16181d;
+      border-color: #fffdf8;
+      box-shadow: 0 0 10px rgba(250, 247, 239, 0.45), inset 0 1px 0 #ffffff;
+    }
+
+    .chorus-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .chorus-knob-row {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      width: 100%;
+      gap: 8px;
+    }
+
+    .right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .right-stack .module:first-child {
+      flex: 1;
+    }
+
+    /* Compact inline Master Vol knob in the top bar */
+    #masterVolKnob .knob-wrap {
+      flex-direction: row;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid #2e3440;
+      background: #12151a;
+    }
+    #masterVolKnob .knob-body {
+      width: 22px;
+      height: 22px;
+    }
+    #masterVolKnob .knob-indicator {
+      top: 2.5px;
+      height: 7px;
+      width: 2px;
+      transform-origin: 50% 8.5px;
+    }
+    #masterVolKnob .knob-val {
+      border: none;
+      background: transparent;
+      padding: 0;
+      min-width: 28px;
+      text-align: right;
+    }
+
+    /* Walnut Rail */
+    .walnut-rail {
+      height: 12px;
+      background: linear-gradient(180deg, var(--walnut-2) 0%, var(--walnut-1) 55%, var(--walnut-3) 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.7);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Bottom Deck: Wheels + Keybed */
+    .deck-row {
+      display: grid;
+      grid-template-columns: 148px 1fr;
+      background: #12151a;
+      padding: 10px 12px 12px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .wheel-deck {
+      background: #191d24;
+      border: 1px solid #2c313c;
+      border-radius: 6px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wheels-pair { display: flex; gap: 10px; align-items: center; }
+    .wheel-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .wheel-slot {
+      width: 18px;
+      height: 76px;
+      border-radius: 4px;
+      background: #0c0e12;
+      border: 1px solid #2d333f;
+      position: relative;
+      cursor: ns-resize;
+      overflow: hidden;
+    }
+    .wheel-grip {
+      position: absolute;
+      left: 1px;
+      right: 1px;
+      height: 22px;
+      border-radius: 2px;
+      background: repeating-linear-gradient(180deg, #4b5363 0px, #4b5363 2px, #252a34 2px, #252a34 4px);
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+    .wheel-label { font-size: 8px; font-weight: 600; letter-spacing: 0.08em; color: #9aa3b2; text-transform: uppercase; }
+
+    .trig-btn {
+      width: 100%;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 5px 4px;
+      border-radius: 4px;
+      border: 1px solid #3c4352;
+      background: #232833;
+      color: #f3f5f8;
+      cursor: pointer;
+    }
+    .trig-btn:active { background: var(--accent-red); color: #111; }
+
+    .keybed {
+      position: relative;
+      display: flex;
+      height: 132px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #272c36;
+      background: #0b0d10;
+    }
+
+    .key-white {
+      flex: 1;
+      height: 100%;
+      background: linear-gradient(180deg, #f3f5f8 0%, #e4e7ec 88%, #cfd5df 100%);
+      border-right: 1px solid #b4bcc8;
+      border-radius: 0 0 4px 4px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 6px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9px;
+      font-weight: 600;
+      color: #6b7280;
+      cursor: pointer;
+      position: relative;
+    }
+    .key-white:last-child { border-right: none; }
+    .key-white.active {
+      background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
+      color: #111318;
+    }
+
+    .key-black {
+      position: absolute;
+      top: 0;
+      height: 60%;
+      background: linear-gradient(180deg, #2b303a 0%, #111318 100%);
+      border: 1px solid #090b0e;
+      border-top: none;
+      border-radius: 0 0 4px 4px;
+      z-index: 3;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.65);
+    }
+    .key-black.active {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+    }
+  </style>
+</head>
+<body>
+  <div class="synth-shell">
+    <!-- Top Bar -->
+    <header class="synth-topbar">
+      <div class="brand-group">
+        <span class="brand-title">MUNO-60</span>
+        <span class="brand-sub">8 Voice Poly Hybrid</span>
+      </div>
+      <div class="status-group">
+        <button id="voiceStatus" class="status-pill" type="button" title="Click to toggle between Mono and 8-Voice Polyphony">MONO 0/1</button>
+        <div id="masterVolKnob"></div>
+        <span id="audioStatus" class="status-pill">CLICK KEY TO START</span>
+      </div>
+    </header>
+
+    <!-- Horizontal Strip: OSCILLATORS | FILTER | ENVELOPES | LFO | CHORUS / GLIDE -->
+    <section class="panel-strip">
+      <!-- 1. OSCILLATORS -->
+      <div class="module accent-amber">
+        <div class="module-header">OSCILLATORS</div>
+        <div class="module-body">
+          <div class="osc-grid">
+            <div class="osc-unit">
+              <div class="osc-unit-title">OSC1</div>
+              <div class="osc-knobs" id="osc1Knobs"></div>
+              <div class="seg-group-wrap">
+                <div class="seg-label">Wave</div>
+                <div class="seg-row" data-group="wave1">
+                  <button class="seg-btn wave-btn" data-val="triangle" title="Triangle"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 6,2 14,10 19,2"/></svg></button>
+                  <button class="seg-btn wave-btn active" data-val="sawtooth" title="Sawtooth"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 10,2 10,10 19,2"/></svg></button>
+                  <button class="seg-btn wave-btn" data-val="square" title="Square"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 1,2 10,2 10,10 19,10 19,2"/></svg></button>
+                  <button class="seg-btn wave-btn" data-val="pulse15" title="15% Pulse"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 1,2 4.5,2 4.5,10 13,10 13,2 16.5,2 16.5,10 19,10"/></svg></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="osc-unit">
+              <div class="osc-unit-title">OSC2</div>
+              <div class="osc-knobs" id="osc2Knobs"></div>
+              <div class="seg-group-wrap">
+                <div class="seg-label">Wave</div>
+                <div class="seg-row" data-group="wave2">
+                  <button class="seg-btn wave-btn" data-val="triangle" title="Triangle"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 6,2 14,10 19,2"/></svg></button>
+                  <button class="seg-btn wave-btn active" data-val="sawtooth" title="Sawtooth"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 10,2 10,10 19,2"/></svg></button>
+                  <button class="seg-btn wave-btn" data-val="square" title="Square"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 1,2 10,2 10,10 19,10 19,2"/></svg></button>
+                  <button class="seg-btn wave-btn" data-val="pulse15" title="15% Pulse"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 1,2 4.5,2 4.5,10 13,10 13,2 16.5,2 16.5,10 19,10"/></svg></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="osc-unit">
+              <div class="osc-unit-title">SUB</div>
+              <div class="osc-knobs" id="oscSubKnobs"></div>
+              <div class="seg-group-wrap">
+                <div class="seg-label">Wave</div>
+                <div class="seg-row" data-group="waveSub">
+                  <button class="seg-btn wave-btn" data-val="triangle" title="Triangle"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 6,2 14,10 19,2"/></svg></button>
+                  <button class="seg-btn wave-btn active" data-val="sawtooth" title="Sawtooth"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 10,2 10,10 19,2"/></svg></button>
+                  <button class="seg-btn wave-btn" data-val="revsaw" title="Reverse Sawtooth"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,2 10,10 10,2 19,10"/></svg></button>
+                  <button class="seg-btn wave-btn" data-val="square" title="Square"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 1,2 10,2 10,10 19,10 19,2"/></svg></button>
+                  <button class="seg-btn wave-btn" data-val="pulse15" title="15% Pulse"><svg class="wave-icon" viewBox="0 0 20 12"><polyline points="1,10 1,2 4.5,2 4.5,10 13,10 13,2 16.5,2 16.5,10 19,10"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. FILTER -->
+      <div class="module accent-blue">
+        <div class="module-header">FILTER</div>
+        <div class="module-body">
+          <div class="filter-knobs" id="filterKnobs"></div>
+        </div>
+      </div>
+
+      <!-- 3. ENVELOPES -->
+      <div class="module accent-blue">
+        <div class="module-header">ENVELOPES</div>
+        <div class="module-body">
+          <div class="env-pair">
+            <div class="env-sub">
+              <div class="env-sub-title">FILTER ENV</div>
+              <div class="fader-row" id="fltEnvFaders"></div>
+            </div>
+            <div class="env-sub">
+              <div class="env-sub-title">AMP ENV</div>
+              <div class="fader-row" id="ampEnvFaders"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. LFO -->
+      <div class="module accent-red">
+        <div class="module-header">LFO</div>
+        <div class="module-body">
+          <div class="env-sub" style="flex: 1;">
+            <div class="seg-group-wrap">
+              <div class="seg-label">Trig Mode</div>
+              <div class="seg-row" data-group="lfoTrigMode">
+                <button class="seg-btn" data-val="auto">AUTO</button>
+                <button class="seg-btn active" data-val="man">MAN</button>
+              </div>
+            </div>
+            <div class="fader-row" id="lfoFaders"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. CHORUS & OCTAVE -->
+      <div class="right-stack">
+        <div class="module accent-amber">
+          <div class="module-header">CHORUS</div>
+          <div class="module-body">
+            <div class="chorus-stack">
+              <div class="chorus-knob-row">
+                <div id="chorusDepthKnob"></div>
+                <div id="chorusRateKnob"></div>
+                <div id="chorusMonoLowKnob"></div>
+              </div>
+              <div class="seg-group-wrap">
+                <div class="seg-label">Dimension D</div>
+                <div class="seg-row" data-group="chorusMode">
+                  <button class="seg-btn active" data-val="0">OFF</button>
+                  <button class="seg-btn" data-val="1">1</button>
+                  <button class="seg-btn" data-val="2">2</button>
+                  <button class="seg-btn" data-val="3">3</button>
+                  <button class="seg-btn" data-val="4">4</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="module accent-amber">
+          <div class="module-header">OCTAVE</div>
+          <div class="module-body" style="justify-content: center;">
+            <div class="seg-row" data-group="masterOct" title="Master Octave Transpose (-2 to +2)">
+              <button class="seg-btn" data-val="-2">-2</button>
+              <button class="seg-btn" data-val="-1">-1</button>
+              <button class="seg-btn active" data-val="0">0</button>
+              <button class="seg-btn" data-val="1">+1</button>
+              <button class="seg-btn" data-val="2">+2</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Walnut Rail -->
+    <div class="walnut-rail"></div>
+
+    <!-- Bottom Deck: Wheels + 2-Octave Keybed -->
+    <section class="deck-row">
+      <div class="wheel-deck">
+        <div class="wheels-pair">
+          <div class="wheel-col">
+            <div class="wheel-slot" id="pitchWheel"><div class="wheel-grip" style="top:50%"></div></div>
+            <span class="wheel-label">Pitch</span>
+          </div>
+          <div class="wheel-col">
+            <div class="wheel-slot" id="modWheel"><div class="wheel-grip" style="top:100%"></div></div>
+            <span class="wheel-label">Mod</span>
+          </div>
+          <div class="wheel-col" id="glideKnob"></div>
+        </div>
+        <button class="trig-btn" id="manualLfoTrig">LFO TRIG</button>
+      </div>
+      <div class="keybed" id="keybed"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      // Exact parameter definitions & defaults
+      const paramDefs = {
+        level1:        { label: "Level",      min: 0,     max: 1,    value: 0,     step: 0.01,  fmt: v => `${Math.round(v * 100)}%` },
+        detune1:       { label: "Detune",     min: -50,   max: 50,   value: 0,     step: 1,     fmt: v => `${Math.round(v)} ct` },
+        oct1:          { label: "Octave",     min: -2,    max: 2,    value: 0,     step: 1,     fmt: v => `${v > 0 ? "+" : ""}${Math.round(v)}` },
+        semi1:         { label: "Semi",       min: -12,   max: 12,   value: 0,     step: 1,     fmt: v => `${v > 0 ? "+" : ""}${Math.round(v)} st` },
+
+        level2:        { label: "Level",      min: 0,     max: 1,    value: 0,     step: 0.01,  fmt: v => `${Math.round(v * 100)}%` },
+        detune2:       { label: "Detune",     min: -50,   max: 50,   value: 0,     step: 1,     fmt: v => `${Math.round(v)} ct` },
+        oct2:          { label: "Octave",     min: -2,    max: 2,    value: 0,     step: 1,     fmt: v => `${v > 0 ? "+" : ""}${Math.round(v)}` },
+        semi2:         { label: "Semi",       min: -12,   max: 12,   value: 0,     step: 1,     fmt: v => `${v > 0 ? "+" : ""}${Math.round(v)} st` },
+
+        levelSub:      { label: "Level",      min: 0,     max: 1,    value: 1,     step: 0.01,  fmt: v => `${Math.round(v * 100)}%` },
+        detuneSub:     { label: "Detune",     min: -50,   max: 50,   value: 0,     step: 1,     fmt: v => `${Math.round(v)} ct` },
+        octSub:        { label: "Octave",     min: -2,    max: 2,    value: 0,     step: 1,     fmt: v => `${v > 0 ? "+" : ""}${Math.round(v)}` },
+        semiSub:       { label: "Semi",       min: -12,   max: 12,   value: 0,     step: 1,     fmt: v => `${v > 0 ? "+" : ""}${Math.round(v)} st` },
+
+        cutoff:        { label: "Cutoff",     min: 60,    max: 8000, value: 8000,  step: 1,     log: true, fmt: v => v >= 1000 ? `${(v / 1000).toFixed(2)} kHz` : `${Math.round(v)} Hz` },
+        res:           { label: "Res",        min: 0,     max: 18,   value: 0,     step: 0.1,   fmt: v => `Q ${v.toFixed(1)}` },
+        contour:       { label: "Contour",    min: 0,     max: 1,    value: 0,     step: 0.01,  fmt: v => `${Math.round(v * 100)}%` },
+
+        fltA:          { label: "A",          min: 0.005, max: 3.0,  value: 0.02,  step: 0.001, log: true, fmt: v => `${v.toFixed(2)}s` },
+        fltD:          { label: "D",          min: 0.02,  max: 3.0,  value: 0.35,  step: 0.001, log: true, fmt: v => `${v.toFixed(2)}s` },
+        fltS:          { label: "S",          min: 0,     max: 1,    value: 0.25,  step: 0.001, fmt: v => `${Math.round(v * 100)}%` },
+        fltR:          { label: "R",          min: 0.02,  max: 4.0,  value: 0.40,  step: 0.001, log: true, fmt: v => `${v.toFixed(2)}s` },
+
+        ampA:          { label: "A",          min: 0.005, max: 3.0,  value: 0.01,  step: 0.001, log: true, fmt: v => `${v.toFixed(2)}s` },
+        ampD:          { label: "D",          min: 0.02,  max: 3.0,  value: 0.28,  step: 0.001, log: true, fmt: v => `${v.toFixed(2)}s` },
+        ampS:          { label: "S",          min: 0,     max: 1,    value: 0.75,  step: 0.001, fmt: v => `${Math.round(v * 100)}%` },
+        ampR:          { label: "R",          min: 0.02,  max: 4.0,  value: 0.35,  step: 0.001, log: true, fmt: v => `${v.toFixed(2)}s` },
+
+        lfoRate:       { label: "RATE",       min: 0.3,   max: 22,   value: 0.3,   step: 0.1,   fmt: v => `${v.toFixed(1)}Hz` },
+        lfoDelay:      { label: "DLY",        min: 0,     max: 2.0,  value: 0,     step: 0.01,  fmt: v => `${v.toFixed(2)}s` },
+        lfoPitch:      { label: "OSC",        min: 0,     max: 1,    value: 0,     step: 0.01,  fmt: v => `${Math.round(v * 100)}%` },
+        lfoVcf:        { label: "VCF",        min: 0,     max: 1,    value: 0,     step: 0.01,  fmt: v => `${Math.round(v * 100)}%` },
+
+        volume:        { label: "Master Vol", min: 0,     max: 1,    value: 0.72,  step: 0.01,  fmt: v => `${Math.round(v * 100)}%` },
+        glide:         { label: "Glide",      min: 0,     max: 0.6,  value: 0,     step: 0.01,  fmt: v => `${v.toFixed(2)} s` },
+        chorusDepth:   { label: "Depth",      min: 0,     max: 1,    value: 1,     step: 0.01,  fmt: v => `${Math.round(v * 100)}%` },
+        chorusRate:    { label: "Rate",       min: 0.05,  max: 2.0,  value: 0.25,  step: 0.01,  fmt: v => `${v.toFixed(2)} Hz` },
+        chorusMonoLow: { label: "HighPass",   min: 0,     max: 1,    value: 0,     step: 0.01,  fmt: v => `${Math.round(v * 100)}%` },
+      };
+
+      const state = {
+        wave1: "sawtooth",
+        wave2: "sawtooth",
+        waveSub: "sawtooth",
+        masterOct: 0,
+        chorusMode: 0,
+        lfoTrigMode: "man",
+        lfoManualOpen: false,
+        polyMode: false, // Default to Mono
+        pitchBend: 0,
+        modWheel: 0,
+      };
+
+      function valToNorm(def, v) {
+        if (def.log) return (Math.log(Math.max(def.min, v)) - Math.log(def.min)) / (Math.log(def.max) - Math.log(def.min));
+        return (v - def.min) / (def.max - def.min);
+      }
+
+      function normToVal(def, n) {
+        const clamped = Math.max(0, Math.min(1, n));
+        let raw = def.log
+          ? def.min * Math.pow(def.max / def.min, clamped)
+          : def.min + clamped * (def.max - def.min);
+        if (def.step) raw = Math.round(raw / def.step) * def.step;
+        return Math.max(def.min, Math.min(def.max, raw));
+      }
+
+      // Helper: MIDI note -> Frequency with Master Octave, Osc Octave, Semi, and Pitch Bend
+      function freqWithOffset(midi, oct = 0, semi = 0) {
+        const totalMidi = midi + (state.masterOct + oct) * 12 + semi + state.pitchBend * 2;
+        return 440 * Math.pow(2, (totalMidi - 69) / 12);
+      }
+
+      // Helper: Safe cancelAndHoldAtTime fallback for all browsers
+      function cancelAndHold(param, time) {
+        if (typeof param.cancelAndHoldAtTime === "function") {
+          param.cancelAndHoldAtTime(time);
+        } else {
+          param.cancelScheduledValues(time);
+          param.setValueAtTime(param.value, time);
+        }
+      }
+
+      // Build Knobs & Faders
+      function createKnob(parent, key) {
+        if (!parent) return;
+        const def = paramDefs[key];
+        const defaultValue = def.value;
+        const wrap = document.createElement("div");
+        wrap.className = "knob-wrap";
+        const lbl = document.createElement("div");
+        lbl.className = "knob-label";
+        lbl.textContent = def.label;
+        const body = document.createElement("div");
+        body.className = "knob-body";
+        const ind = document.createElement("div");
+        ind.className = "knob-indicator";
+        body.appendChild(ind);
+        const valEl = document.createElement("div");
+        valEl.className = "knob-val";
+
+        const render = () => {
+          const n = valToNorm(def, def.value);
+          ind.style.transform = `translateX(-50%) rotate(${-135 + n * 270}deg)`;
+          valEl.textContent = def.fmt(def.value);
+        };
+        render();
+
+        let dragging = false, startY = 0, startNorm = 0;
+        body.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          dragging = true;
+          startY = e.clientY;
+          startNorm = valToNorm(def, def.value);
+          body.setPointerCapture(e.pointerId);
+        });
+        body.addEventListener("pointermove", e => {
+          if (!dragging) return;
+          def.value = normToVal(def, startNorm + (startY - e.clientY) / 140);
+          render();
+          applyLiveParams();
+        });
+        body.addEventListener("pointerup", () => { dragging = false; });
+        body.addEventListener("dblclick", e => {
+          e.preventDefault();
+          def.value = defaultValue;
+          render();
+          applyLiveParams();
+        });
+
+        wrap.append(lbl, body, valEl);
+        parent.appendChild(wrap);
+      }
+
+      function createFader(parent, key) {
+        if (!parent) return;
+        const def = paramDefs[key];
+        const wrap = document.createElement("div");
+        wrap.className = "fader-wrap";
+        const lbl = document.createElement("div");
+        lbl.className = "fader-label";
+        lbl.textContent = def.label;
+        const track = document.createElement("div");
+        track.className = "fader-track";
+        const thumb = document.createElement("div");
+        thumb.className = "fader-thumb";
+        track.appendChild(thumb);
+        const valEl = document.createElement("div");
+        valEl.className = "fader-val";
+
+        const render = () => {
+          const n = valToNorm(def, def.value);
+          thumb.style.bottom = `${8 + n * 88}px`;
+          valEl.textContent = def.fmt(def.value);
+        };
+        render();
+
+        let dragging = false;
+        const updateFromY = clientY => {
+          const r = track.getBoundingClientRect();
+          const n = 1 - (clientY - r.top) / r.height;
+          def.value = normToVal(def, n);
+          render();
+          applyLiveParams();
+        };
+        track.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          dragging = true;
+          track.setPointerCapture(e.pointerId);
+          updateFromY(e.clientY);
+        });
+        track.addEventListener("pointermove", e => { if (dragging) updateFromY(e.clientY); });
+        track.addEventListener("pointerup", () => { dragging = false; });
+
+        wrap.append(lbl, track, valEl);
+        parent.appendChild(wrap);
+      }
+
+      ["level1", "detune1", "oct1", "semi1"].forEach(k => createKnob(document.getElementById("osc1Knobs"), k));
+      ["level2", "detune2", "oct2", "semi2"].forEach(k => createKnob(document.getElementById("osc2Knobs"), k));
+      ["levelSub", "detuneSub", "octSub", "semiSub"].forEach(k => createKnob(document.getElementById("oscSubKnobs"), k));
+      ["cutoff", "contour", "res"].forEach(k => createKnob(document.getElementById("filterKnobs"), k));
+      ["fltA", "fltD", "fltS", "fltR"].forEach(k => createFader(document.getElementById("fltEnvFaders"), k));
+      ["ampA", "ampD", "ampS", "ampR"].forEach(k => createFader(document.getElementById("ampEnvFaders"), k));
+      ["lfoRate", "lfoDelay", "lfoPitch", "lfoVcf"].forEach(k => createFader(document.getElementById("lfoFaders"), k));
+      createKnob(document.getElementById("masterVolKnob"), "volume");
+      createKnob(document.getElementById("glideKnob"), "glide");
+      createKnob(document.getElementById("chorusDepthKnob"), "chorusDepth");
+      createKnob(document.getElementById("chorusRateKnob"), "chorusRate");
+      createKnob(document.getElementById("chorusMonoLowKnob"), "chorusMonoLow");
+
+      // Segmented Buttons
+      document.querySelectorAll(".seg-row").forEach(row => {
+        const group = row.dataset.group;
+        row.querySelectorAll(".seg-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            row.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            const val = btn.dataset.val;
+            if (group === "chorusMode" || group === "masterOct") state[group] = Number(val);
+            else state[group] = val;
+            if (group === "lfoTrigMode") {
+              if (val === "man") {
+                state.lfoManualOpen = false;
+              } else if (val === "auto") {
+                triggerLfoFade();
+              }
+            }
+            updateChorus();
+            applyLiveParams();
+          });
+        });
+      });
+
+      // =========================================================================
+      // AUDIO ENGINE (Reverted to JunoMoog v1.0.1.html)
+      // =========================================================================
+      let ctx, engineReady = false;
+      let masterGain, chorusIn, dryGain, wetGain, lfoOsc, lfoEnvGain, lfoPitchGain, lfoVcfGain;
+      let dimDelayL, dimDelayR, dimLfo, dimDepthL, dimDepthR, dimCrossLtoR, dimCrossRtoL, dimWetLpL, dimWetLpR;
+      let pulse15Wave, revSawWave;
+      const voices = new Map();
+      const monoStack = [];
+
+      function buildMinimoogWaves() {
+        const harmonics = 64;
+        // 15% narrow pulse wave (matches Minimoog PW IN = -2.5V => 15% D/CY)
+        const pReal = new Float32Array(harmonics + 1);
+        const pImag = new Float32Array(harmonics + 1);
+        const duty = 0.15;
+        for (let n = 1; n <= harmonics; n++) {
+          pImag[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * duty);
+        }
+        pulse15Wave = ctx.createPeriodicWave(pReal, pImag, { disableNormalization: false });
+
+        // Reverse sawtooth (ramp down, matches OSC 3 Q20/Q37 REV SAW output)
+        const rReal = new Float32Array(harmonics + 1);
+        const rImag = new Float32Array(harmonics + 1);
+        for (let n = 1; n <= harmonics; n++) {
+          rImag[n] = 1 / n;
+        }
+        revSawWave = ctx.createPeriodicWave(rReal, rImag, { disableNormalization: false });
+      }
+
+      function applyOscWave(osc, waveName) {
+        if (waveName === "pulse15" && pulse15Wave) {
+          osc.setPeriodicWave(pulse15Wave);
+        } else if (waveName === "revsaw" && revSawWave) {
+          osc.setPeriodicWave(revSawWave);
+        } else {
+          osc.type = waveName;
+        }
+      }
+
+      function makeTanhCurve(drive = 1.1, samples = 1024) {
+        const curve = new Float32Array(samples);
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / samples - 1;
+          curve[i] = Math.tanh(x * drive) / Math.tanh(drive);
+        }
+        return curve;
+      }
+
+      function initAudio() {
+        if (engineReady) {
+          if (ctx.state === "suspended") ctx.resume();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        ctx = new AudioCtx();
+        buildMinimoogWaves();
+
+        masterGain = ctx.createGain();
+        masterGain.gain.value = paramDefs.volume.value * 1.85;
+
+        // Transparent -3 dB safety ceiling limiter
+        const masterLimiter = ctx.createDynamicsCompressor();
+        masterLimiter.threshold.value = -3;
+        masterLimiter.knee.value = 0;
+        masterLimiter.ratio.value = 20;
+        masterLimiter.attack.value = 0.001;
+        masterLimiter.release.value = 0.08;
+
+        // Roland SDD-320 Dimension D Stereo Chorus Model
+        chorusIn = ctx.createGain();
+        dryGain = ctx.createGain();
+        wetGain = ctx.createGain();
+        dryGain.gain.value = 1;
+        wetGain.gain.value = 0;
+
+        dimDelayL = ctx.createDelay(0.05);
+        dimDelayR = ctx.createDelay(0.05);
+        dimDelayL.delayTime.value = 0.010;
+        dimDelayR.delayTime.value = 0.010;
+
+        // Single triangle LFO driving L/R 180° out of phase
+        dimLfo = ctx.createOscillator();
+        dimLfo.type = "triangle";
+        dimLfo.frequency.value = 0.25; // ~4s period (Modes 1 & 2)
+
+        dimDepthL = ctx.createGain();
+        dimDepthR = ctx.createGain();
+        dimDepthL.gain.value = 0;
+        dimDepthR.gain.value = 0;
+
+        dimLfo.connect(dimDepthL);
+        dimLfo.connect(dimDepthR);
+        dimDepthL.connect(dimDelayL.delayTime);
+        dimDepthR.connect(dimDelayR.delayTime);
+
+        // Warm MN3007 BBD top-end roll-off on wet path
+        dimWetLpL = ctx.createBiquadFilter();
+        dimWetLpR = ctx.createBiquadFilter();
+        dimWetLpL.type = "lowpass";
+        dimWetLpR.type = "lowpass";
+        dimWetLpL.frequency.value = 8000;
+        dimWetLpR.frequency.value = 8000;
+
+        // Cross-channel mixing/feedback matrix
+        dimCrossLtoR = ctx.createGain();
+        dimCrossRtoL = ctx.createGain();
+        dimCrossLtoR.gain.value = 0;
+        dimCrossRtoL.gain.value = 0;
+
+        const merger = ctx.createChannelMerger(2);
+
+        chorusIn.connect(dryGain);
+        chorusIn.connect(dimDelayL);
+        chorusIn.connect(dimDelayR);
+
+        dimDelayL.connect(dimWetLpL);
+        dimDelayR.connect(dimWetLpR);
+
+        // Direct wet L/R
+        dimWetLpL.connect(merger, 0, 0);
+        dimWetLpR.connect(merger, 0, 1);
+
+        // Subtle cross-channel dimension halo
+        dimWetLpL.connect(dimCrossLtoR);
+        dimCrossLtoR.connect(merger, 0, 1);
+        dimWetLpR.connect(dimCrossRtoL);
+        dimCrossRtoL.connect(merger, 0, 0);
+
+        merger.connect(wetGain);
+
+        dryGain.connect(masterGain);
+        wetGain.connect(masterGain);
+        masterGain.connect(masterLimiter);
+        masterLimiter.connect(ctx.destination);
+
+        dimLfo.start();
+
+        // Global Juno-6 LFO
+        lfoOsc = ctx.createOscillator();
+        lfoOsc.type = "triangle";
+        lfoOsc.frequency.value = paramDefs.lfoRate.value;
+
+        lfoEnvGain = ctx.createGain();
+        lfoEnvGain.gain.value = state.lfoTrigMode === "auto" ? 1 : 0;
+
+        lfoPitchGain = ctx.createGain();
+        lfoPitchGain.gain.value = 0;
+
+        lfoVcfGain = ctx.createGain();
+        lfoVcfGain.gain.value = 0;
+
+        lfoOsc.connect(lfoEnvGain);
+        lfoEnvGain.connect(lfoPitchGain);
+        lfoEnvGain.connect(lfoVcfGain);
+        lfoOsc.start();
+
+        engineReady = true;
+        updateChorus();
+        applyLiveParams();
+        document.getElementById("audioStatus").textContent = "AUDIO READY";
+      }
+
+      function updateChorus() {
+        if (!engineReady) return;
+        const now = ctx.currentTime;
+        const m = state.chorusMode;
+        const d = paramDefs.chorusDepth.value;
+        if (m === 0 || d <= 0.001) {
+          // OFF: pure dry signal
+          dryGain.gain.setTargetAtTime(1.0, now, 0.03);
+          wetGain.gain.setTargetAtTime(0.0, now, 0.03);
+          dimDepthL.gain.setTargetAtTime(0, now, 0.03);
+          dimDepthR.gain.setTargetAtTime(0, now, 0.03);
+          dimCrossLtoR.gain.setTargetAtTime(0, now, 0.03);
+          dimCrossRtoL.gain.setTargetAtTime(0, now, 0.03);
+        } else if (m === 1) {
+          // Mode 1: ~4s (0.25 Hz), 8ms - 12ms (center 10ms, depth ±2ms)
+          dimLfo.frequency.setTargetAtTime(0.25, now, 0.04);
+          dimDelayL.delayTime.setTargetAtTime(0.010, now, 0.04);
+          dimDelayR.delayTime.setTargetAtTime(0.010, now, 0.04);
+          dimDepthL.gain.setTargetAtTime(0.0020 * d, now, 0.04);
+          dimDepthR.gain.setTargetAtTime(-0.0020 * d, now, 0.04);
+          dryGain.gain.setTargetAtTime(1.0 - 0.20 * d, now, 0.03);
+          wetGain.gain.setTargetAtTime(0.48 * d, now, 0.03);
+          dimCrossLtoR.gain.setTargetAtTime(0.18 * d, now, 0.03);
+          dimCrossRtoL.gain.setTargetAtTime(0.18 * d, now, 0.03);
+        } else if (m === 2) {
+          // Mode 2: ~4s (0.25 Hz), 5ms - 10ms (center 7.5ms, depth ±2.5ms)
+          dimLfo.frequency.setTargetAtTime(0.25, now, 0.04);
+          dimDelayL.delayTime.setTargetAtTime(0.0075, now, 0.04);
+          dimDelayR.delayTime.setTargetAtTime(0.0075, now, 0.04);
+          dimDepthL.gain.setTargetAtTime(0.0025 * d, now, 0.04);
+          dimDepthR.gain.setTargetAtTime(-0.0025 * d, now, 0.04);
+          dryGain.gain.setTargetAtTime(1.0 - 0.24 * d, now, 0.03);
+          wetGain.gain.setTargetAtTime(0.56 * d, now, 0.03);
+          dimCrossLtoR.gain.setTargetAtTime(0.24 * d, now, 0.03);
+          dimCrossRtoL.gain.setTargetAtTime(0.24 * d, now, 0.03);
+        } else if (m === 3) {
+          // Mode 3: ~2s (0.50 Hz), 6ms - 9ms (center 7.5ms, depth ±1.5ms)
+          dimLfo.frequency.setTargetAtTime(0.50, now, 0.04);
+          dimDelayL.delayTime.setTargetAtTime(0.0075, now, 0.04);
+          dimDelayR.delayTime.setTargetAtTime(0.0075, now, 0.04);
+          dimDepthL.gain.setTargetAtTime(0.0015 * d, now, 0.04);
+          dimDepthR.gain.setTargetAtTime(-0.0015 * d, now, 0.04);
+          dryGain.gain.setTargetAtTime(1.0 - 0.26 * d, now, 0.03);
+          wetGain.gain.setTargetAtTime(0.60 * d, now, 0.03);
+          dimCrossLtoR.gain.setTargetAtTime(0.28 * d, now, 0.03);
+          dimCrossRtoL.gain.setTargetAtTime(0.28 * d, now, 0.03);
+        } else {
+          // Mode 4: ~2s (0.50 Hz), 6ms - 9ms + boosted cross-mix/depth
+          dimLfo.frequency.setTargetAtTime(0.50, now, 0.04);
+          dimDelayL.delayTime.setTargetAtTime(0.0075, now, 0.04);
+          dimDelayR.delayTime.setTargetAtTime(0.0075, now, 0.04);
+          dimDepthL.gain.setTargetAtTime(0.0022 * d, now, 0.04);
+          dimDepthR.gain.setTargetAtTime(-0.0022 * d, now, 0.04);
+          dryGain.gain.setTargetAtTime(1.0 - 0.32 * d, now, 0.03);
+          wetGain.gain.setTargetAtTime(0.72 * d, now, 0.03);
+          dimCrossLtoR.gain.setTargetAtTime(-0.42 * d, now, 0.03);
+          dimCrossRtoL.gain.setTargetAtTime(-0.42 * d, now, 0.03);
+        }
+      }
+
+      function getLfoModScale() {
+        // AUTO mode: always full effect, overriding LFO TRIG and MOD wheel
+        if (state.lfoTrigMode === "auto") return 1;
+        // MAN mode: LFO TRIG opens completely; otherwise MOD wheel opens incrementally
+        return state.lfoManualOpen ? 1 : state.modWheel;
+      }
+
+      function triggerLfoFade() {
+        if (!engineReady) return;
+        const now = ctx.currentTime;
+        const dly = paramDefs.lfoDelay.value;
+        cancelAndHold(lfoEnvGain.gain, now);
+        if (dly <= 0.01) {
+          lfoEnvGain.gain.setValueAtTime(1, now);
+          return;
+        }
+        // Authentic Juno-60 IC15 delay: wait, then smoothly fade in
+        const waitTime = dly * 0.65;
+        const fadeTime = dly * 0.35;
+        lfoEnvGain.gain.setValueAtTime(0, now);
+        lfoEnvGain.gain.setValueAtTime(0, now + waitTime);
+        lfoEnvGain.gain.linearRampToValueAtTime(1, now + waitTime + Math.max(0.05, fadeTime));
+      }
+
+      function applyLiveParams() {
+        if (!engineReady) return;
+        const now = ctx.currentTime;
+        const baseCut = Math.max(60, paramDefs.cutoff.value);
+        const contourCents = paramDefs.contour.value * 7200; // up to 6 octaves
+        const resNorm = paramDefs.res.value / 18;
+        const revLogQ = Math.pow(resNorm, 0.72) * 18;
+        const lfoScale = getLfoModScale();
+
+        masterGain.gain.setTargetAtTime(paramDefs.volume.value * 1.85, now, 0.02);
+        lfoOsc.frequency.setTargetAtTime(paramDefs.lfoRate.value, now, 0.02);
+        lfoPitchGain.gain.setTargetAtTime(paramDefs.lfoPitch.value * 300 * lfoScale, now, 0.02);
+        lfoVcfGain.gain.setTargetAtTime(paramDefs.lfoVcf.value * 6000 * lfoScale, now, 0.02);
+
+        if (state.lfoTrigMode === "man" && !state.lfoManualOpen) {
+          lfoEnvGain.gain.setTargetAtTime(1, now, 0.01);
+        }
+        updateChorus();
+
+        voices.forEach(v => {
+          applyOscWave(v.osc1, state.wave1);
+          applyOscWave(v.osc2, state.wave2);
+          applyOscWave(v.subOsc, state.waveSub);
+          v.osc1.detune.setTargetAtTime(paramDefs.detune1.value + v.drift1, now, 0.02);
+          v.osc2.detune.setTargetAtTime(paramDefs.detune2.value + v.drift2, now, 0.02);
+          v.subOsc.detune.setTargetAtTime(paramDefs.detuneSub.value + v.driftSub, now, 0.02);
+
+          v.osc1.frequency.setTargetAtTime(freqWithOffset(v.midi, paramDefs.oct1.value, paramDefs.semi1.value), now, 0.02);
+          v.osc2.frequency.setTargetAtTime(freqWithOffset(v.midi, paramDefs.oct2.value, paramDefs.semi2.value), now, 0.02);
+          v.subOsc.frequency.setTargetAtTime(freqWithOffset(v.midi, paramDefs.octSub.value - 1, paramDefs.semiSub.value), now, 0.02);
+
+          v.osc1Gain.gain.setTargetAtTime(paramDefs.level1.value * 0.25, now, 0.02);
+          v.osc2Gain.gain.setTargetAtTime(paramDefs.level2.value * 0.25, now, 0.02);
+          v.subGain.gain.setTargetAtTime(paramDefs.levelSub.value * 0.25, now, 0.02);
+
+          v.filter1.frequency.setTargetAtTime(baseCut, now, 0.02);
+          v.filter2.frequency.setTargetAtTime(baseCut, now, 0.02);
+          v.filter1.Q.setTargetAtTime(revLogQ, now, 0.02);
+          v.filter2.Q.setTargetAtTime(revLogQ * 0.55, now, 0.02);
+          v.fltEnvAmount.gain.setTargetAtTime(contourCents, now, 0.02);
+        });
+      }
+
+      function updateVoiceCount() {
+        const el = document.getElementById("voiceStatus");
+        if (state.polyMode) {
+          el.textContent = `POLY ${voices.size}/8`;
+          el.classList.add("poly-mode");
+        } else {
+          el.textContent = `MONO ${voices.size}/1`;
+          el.classList.remove("poly-mode");
+        }
+      }
+
+      function startVoice(midi) {
+        if (!engineReady) initAudio();
+        const now = ctx.currentTime;
+
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const subOsc = ctx.createOscillator();
+        applyOscWave(osc1, state.wave1);
+        applyOscWave(osc2, state.wave2);
+        applyOscWave(subOsc, state.waveSub);
+
+        osc1.frequency.setValueAtTime(freqWithOffset(midi, paramDefs.oct1.value, paramDefs.semi1.value), now);
+        osc2.frequency.setValueAtTime(freqWithOffset(midi, paramDefs.oct2.value, paramDefs.semi2.value), now);
+        subOsc.frequency.setValueAtTime(freqWithOffset(midi, paramDefs.octSub.value - 1, paramDefs.semiSub.value), now);
+
+        // Subtle analog VCO drift (±1.8 ct) modeled after the discrete Minimoog oscillator bank
+        const drift1 = (Math.random() - 0.5) * 3.6;
+        const drift2 = (Math.random() - 0.5) * 3.6;
+        const driftSub = (Math.random() - 0.5) * 2.4;
+
+        osc1.detune.value = paramDefs.detune1.value + drift1;
+        osc2.detune.value = paramDefs.detune2.value + drift2;
+        subOsc.detune.value = paramDefs.detuneSub.value + driftSub;
+        const osc1Gain = ctx.createGain();
+        const osc2Gain = ctx.createGain();
+        const subGain = ctx.createGain();
+        osc1Gain.gain.value = paramDefs.level1.value * 0.25;
+        osc2Gain.gain.value = paramDefs.level2.value * 0.25;
+        subGain.gain.value = paramDefs.levelSub.value * 0.25;
+
+        // Pre-filter attenuator (27k resistor mod) + tanh soft saturation (Q29/Q30)
+        const preFilterAtten = ctx.createGain();
+        preFilterAtten.gain.value = 0.55;
+        const ladderDrive = ctx.createWaveShaper();
+        ladderDrive.curve = makeTanhCurve(1.1);
+        ladderDrive.oversample = "2x";
+
+        const baseCut = Math.max(60, paramDefs.cutoff.value);
+        const resNorm = paramDefs.res.value / 18;
+        const revLogQ = Math.pow(resNorm, 0.72) * 18;
+
+        const filter1 = ctx.createBiquadFilter();
+        filter1.type = "lowpass";
+        filter1.frequency.setValueAtTime(baseCut, now);
+        filter1.Q.setValueAtTime(revLogQ, now);
+
+        const filter2 = ctx.createBiquadFilter();
+        filter2.type = "lowpass";
+        filter2.frequency.setValueAtTime(baseCut, now);
+        filter2.Q.setValueAtTime(revLogQ * 0.55, now);
+
+        const postFilterTrim = ctx.createGain();
+        postFilterTrim.gain.value = 0.85;
+
+        const vca = ctx.createGain();
+        const aA = Math.max(0.005, paramDefs.ampA.value);
+        const aD = Math.max(0.02, paramDefs.ampD.value);
+        const aS = Math.max(0.0001, Math.min(1, paramDefs.ampS.value));
+        vca.gain.setValueAtTime(0.0001, now);
+        vca.gain.linearRampToValueAtTime(1.0, now + aA);
+        vca.gain.setTargetAtTime(aS, now + aA, aD / 4);
+
+        // RC-Curve Filter Envelope -> filter.detune (V/Oct cents)
+        const fltEnvSrc = ctx.createConstantSource();
+        const fltEnvAmount = ctx.createGain();
+        fltEnvAmount.gain.setValueAtTime(paramDefs.contour.value * 7200, now);
+        const fA = Math.max(0.005, paramDefs.fltA.value);
+        const fD = Math.max(0.02, paramDefs.fltD.value);
+        const fS = Math.max(0, Math.min(1, paramDefs.fltS.value));
+        fltEnvSrc.offset.setValueAtTime(0, now);
+        fltEnvSrc.offset.setTargetAtTime(1.0, now, fA / 3);
+        fltEnvSrc.offset.setTargetAtTime(fS, now + fA, fD / 4);
+        fltEnvSrc.connect(fltEnvAmount);
+        fltEnvAmount.connect(filter1.detune);
+        fltEnvAmount.connect(filter2.detune);
+
+        // Connect LFO
+        lfoPitchGain.connect(osc1.detune);
+        lfoPitchGain.connect(osc2.detune);
+        lfoPitchGain.connect(subOsc.detune);
+        lfoVcfGain.connect(filter1.detune);
+        lfoVcfGain.connect(filter2.detune);
+
+        osc1.connect(osc1Gain);
+        osc2.connect(osc2Gain);
+        subOsc.connect(subGain);
+        osc1Gain.connect(preFilterAtten);
+        osc2Gain.connect(preFilterAtten);
+        subGain.connect(preFilterAtten);
+        preFilterAtten.connect(ladderDrive);
+        ladderDrive.connect(filter1);
+        filter1.connect(filter2);
+        filter2.connect(postFilterTrim);
+        postFilterTrim.connect(vca);
+        vca.connect(chorusIn);
+
+        osc1.start(now);
+        osc2.start(now);
+        subOsc.start(now);
+        fltEnvSrc.start(now);
+
+        if (state.lfoTrigMode === "auto") triggerLfoFade();
+
+        const voice = {
+          midi, osc1, osc2, subOsc, osc1Gain, osc2Gain, subGain,
+          drift1, drift2, driftSub,
+          filter1, filter2, vca, fltEnvSrc, fltEnvAmount
+        };
+        voices.set(midi, voice);
+        updateVoiceCount();
+      }
+
+      function glideVoicePitch(voice, targetMidi) {
+        const now = ctx.currentTime;
+        const glideTau = Math.max(0.004, paramDefs.glide.value / 4);
+        voice.midi = targetMidi;
+        voice.osc1.frequency.setTargetAtTime(freqWithOffset(targetMidi, paramDefs.oct1.value, paramDefs.semi1.value), now, glideTau);
+        voice.osc2.frequency.setTargetAtTime(freqWithOffset(targetMidi, paramDefs.oct2.value, paramDefs.semi2.value), now, glideTau);
+        voice.subOsc.frequency.setTargetAtTime(freqWithOffset(targetMidi, paramDefs.octSub.value - 1, paramDefs.semiSub.value), now, glideTau);
+      }
+
+      function stopVoice(midi) {
+        const v = voices.get(midi);
+        if (!v) return;
+        voices.delete(midi);
+        updateVoiceCount();
+
+        const now = ctx.currentTime;
+        const aR = Math.max(0.02, paramDefs.ampR.value);
+        const fR = Math.max(0.02, paramDefs.fltR.value);
+
+        cancelAndHold(v.vca.gain, now);
+        v.vca.gain.setTargetAtTime(0.0001, now, Math.max(0.005, aR / 4));
+        cancelAndHold(v.fltEnvSrc.offset, now);
+        v.fltEnvSrc.offset.setTargetAtTime(0, now, Math.max(0.005, fR / 4));
+
+        const stopAt = now + Math.max(aR, fR) + 0.08;
+        setTimeout(() => {
+          try {
+            v.osc1.stop(); v.osc2.stop(); v.subOsc.stop(); v.fltEnvSrc.stop();
+            lfoPitchGain.disconnect(v.osc1.detune);
+            lfoPitchGain.disconnect(v.osc2.detune);
+            lfoPitchGain.disconnect(v.subOsc.detune);
+            lfoVcfGain.disconnect(v.filter1.detune);
+            lfoVcfGain.disconnect(v.filter2.detune);
+            v.vca.disconnect();
+            v.fltEnvAmount.disconnect();
+          } catch (_) {}
+        }, Math.max(100, (stopAt - now) * 1000));
+      }
+
+      function noteOn(midi) {
+        initAudio();
+        highlightKey(midi, true);
+        if (!state.polyMode) {
+          const idx = monoStack.indexOf(midi);
+          if (idx !== -1) monoStack.splice(idx, 1);
+          monoStack.push(midi);
+          if (voices.size > 0) {
+            const activeEntry = voices.entries().next().value;
+            const [oldMidi, activeVoice] = activeEntry;
+            if (oldMidi !== midi) {
+              voices.delete(oldMidi);
+              voices.set(midi, activeVoice);
+            }
+            glideVoicePitch(activeVoice, midi);
+          } else {
+            startVoice(midi);
+          }
+          return;
+        }
+        if (voices.has(midi)) return;
+        if (voices.size >= 8) {
+          const oldest = voices.keys().next().value;
+          stopVoice(oldest);
+        }
+        startVoice(midi);
+      }
+
+      function noteOff(midi) {
+        highlightKey(midi, false);
+        if (!state.polyMode) {
+          const idx = monoStack.indexOf(midi);
+          if (idx !== -1) monoStack.splice(idx, 1);
+          if (monoStack.length > 0) {
+            const returnMidi = monoStack[monoStack.length - 1];
+            const activeEntry = voices.entries().next().value;
+            if (activeEntry) {
+              const [oldMidi, activeVoice] = activeEntry;
+              if (oldMidi !== returnMidi) {
+                voices.delete(oldMidi);
+                voices.set(returnMidi, activeVoice);
+              }
+              glideVoicePitch(activeVoice, returnMidi);
+            } else {
+              startVoice(returnMidi);
+            }
+          } else {
+            Array.from(voices.keys()).forEach(m => stopVoice(m));
+          }
+          return;
+        }
+        stopVoice(midi);
+      }
+
+      document.getElementById("voiceStatus").addEventListener("click", () => {
+        state.polyMode = !state.polyMode;
+        if (!state.polyMode && voices.size > 1) {
+          const allNotes = Array.from(voices.keys());
+          const keepMidi = allNotes[allNotes.length - 1];
+          allNotes.forEach(m => { if (m !== keepMidi) stopVoice(m); });
+        }
+        updateVoiceCount();
+      });
+
+      const manualLfoBtn = document.getElementById("manualLfoTrig");
+      const openManualLfo = e => {
+        e.preventDefault();
+        initAudio();
+        if (state.lfoTrigMode === "man") {
+          state.lfoManualOpen = true;
+          triggerLfoFade();
+          applyLiveParams();
+        }
+      };
+      const closeManualLfo = () => {
+        if (state.lfoManualOpen) {
+          state.lfoManualOpen = false;
+          applyLiveParams();
+        }
+      };
+      manualLfoBtn.addEventListener("pointerdown", openManualLfo);
+      manualLfoBtn.addEventListener("pointerup", closeManualLfo);
+      manualLfoBtn.addEventListener("pointerleave", closeManualLfo);
+      manualLfoBtn.addEventListener("pointercancel", closeManualLfo);
+
+      function setupWheel(elId, onChange, springBack = false) {
+        const slot = document.getElementById(elId);
+        const grip = slot.querySelector(".wheel-grip");
+        let dragging = false;
+        const setFromY = clientY => {
+          const r = slot.getBoundingClientRect();
+          const norm = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
+          grip.style.top = `${norm * 100}%`;
+          onChange(1 - norm);
+        };
+        slot.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          dragging = true;
+          slot.setPointerCapture(e.pointerId);
+          setFromY(e.clientY);
+        });
+        slot.addEventListener("pointermove", e => { if (dragging) setFromY(e.clientY); });
+        const release = () => {
+          if (!dragging) return;
+          dragging = false;
+          if (springBack) {
+            grip.style.top = "50%";
+            onChange(0.5);
+          }
+        };
+        slot.addEventListener("pointerup", release);
+        slot.addEventListener("pointercancel", release);
+      }
+
+      setupWheel("pitchWheel", v => {
+        state.pitchBend = (v - 0.5) * 2;
+        applyLiveParams();
+      }, true);
+
+      setupWheel("modWheel", v => {
+        state.modWheel = v;
+        if (state.lfoTrigMode === "man" && v > 0.01) {
+          state.lfoManualOpen = false;
+        }
+        applyLiveParams();
+      }, false);
+
+      const keybed = document.getElementById("keybed");
+      const whiteNotes = [48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72];
+      const whiteLabels = { 48: "C3", 60: "C4", 72: "C5" };
+      const blackDefs = [
+        { midi: 49, afterIdx: 0 }, { midi: 51, afterIdx: 1 },
+        { midi: 54, afterIdx: 3 }, { midi: 56, afterIdx: 4 }, { midi: 58, afterIdx: 5 },
+        { midi: 61, afterIdx: 7 }, { midi: 63, afterIdx: 8 },
+        { midi: 66, afterIdx: 10 }, { midi: 68, afterIdx: 11 }, { midi: 70, afterIdx: 12 },
+      ];
+      const keyEls = new Map();
+      const highlightKey = (midi, on) => {
+        const el = keyEls.get(midi);
+        if (el) el.classList.toggle("active", on);
+      };
+
+      whiteNotes.forEach(midi => {
+        const k = document.createElement("div");
+        k.className = "key-white";
+        if (whiteLabels[midi]) k.textContent = whiteLabels[midi];
+        k.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          k.setPointerCapture(e.pointerId);
+          noteOn(midi);
+        });
+        k.addEventListener("pointerup", () => noteOff(midi));
+        k.addEventListener("pointercancel", () => noteOff(midi));
+        keybed.appendChild(k);
+        keyEls.set(midi, k);
+      });
+
+      const wPct = 100 / whiteNotes.length;
+      blackDefs.forEach(({ midi, afterIdx }) => {
+        const k = document.createElement("div");
+        k.className = "key-black";
+        k.style.width = `${wPct * 0.62}%`;
+        k.style.left = `${(afterIdx + 1) * wPct - (wPct * 0.31)}%`;
+        k.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          k.setPointerCapture(e.pointerId);
+          noteOn(midi);
+        });
+        k.addEventListener("pointerup", e => { e.stopPropagation(); noteOff(midi); });
+        k.addEventListener("pointercancel", e => { e.stopPropagation(); noteOff(midi); });
+        keybed.appendChild(k);
+        keyEls.set(midi, k);
+      });
+
+      const kbMap = {
+        a: 48, w: 49, s: 50, e: 51, d: 52, f: 53, t: 54, g: 55, y: 56, h: 57, u: 58, j: 59,
+        k: 60, o: 61, l: 62, p: 63, ";": 64
+      };
+      const heldKeys = new Set();
+      window.addEventListener("keydown", e => {
+        if (e.repeat) return;
+        const m = kbMap[e.key.toLowerCase()];
+        if (m !== undefined && !heldKeys.has(m)) {
+          heldKeys.add(m);
+          noteOn(m);
+        }
+      });
+      window.addEventListener("keyup", e => {
+        const m = kbMap[e.key.toLowerCase()];
+        if (m !== undefined) {
+          heldKeys.delete(m);
+          noteOff(m);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
